@@ -159,6 +159,12 @@ def test_daily_visitors_buckets_by_day_and_caches(tmp_path, monkeypatch):
     assert caddy_logs.daily_visitors(caddy_logs.GPUFINDR_HOSTS, 3)[2] == {"d": 2, "v": 2}
 
 
+def test_per_day_leaves_days_before_the_logs_empty():
+    assert caddy_logs.per_day([(T, "a"), (T - 86_400, "b")], 4) == [
+        {"d": 0, "v": None}, {"d": 1, "v": None}, {"d": 2, "v": 1}, {"d": 3, "v": 1}]
+    assert caddy_logs.per_day([], 2) == [{"d": 0, "v": None}, {"d": 1, "v": None}]
+
+
 def test_visitors_7d_zero_when_unset(monkeypatch):
     monkeypatch.delenv("CADDY_ACCESS_LOG", raising=False)
     assert caddy_logs.visitors_7d(RV) == 0

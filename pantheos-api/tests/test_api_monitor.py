@@ -354,7 +354,7 @@ def test_usage_counts_daily_ghstats_embedders(client, session):
                      GhstatsLoad(ts=1e9 - 20 * 86_400, username="carol", widget="stats")])  # outside 14 days
     session.commit()
     d = client.get("/api/monitor/usage?project=ghstats").get_json()
-    assert len(d) == 14 and d[-1]["v"] == 2 and sum(p["v"] for p in d) == 2
+    assert len(d) == 14 and d[-1]["v"] == 2 and d[0]["v"] is None  # no loads before that day
     session.query(GhstatsLoad).delete()                    # no loads yet: the mock series
     session.commit()
     assert len(client.get("/api/monitor/usage?project=ghstats").get_json()) == 14

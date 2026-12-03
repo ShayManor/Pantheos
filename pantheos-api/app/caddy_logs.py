@@ -200,14 +200,17 @@ def visitors_7d(hosts):
 
 def per_day(pairs, days):
     """Distinct keys per day for ``(ts, key)`` pairs over the ``days`` days
-    ending at the newest pair, oldest first, in the chart's ``{d, v}`` shape."""
+    ending at the newest pair, oldest first, in the chart's ``{d, v}`` shape.
+    Days before the oldest pair have no data (rolled logs get deleted), so
+    their ``v`` is None instead of 0."""
     newest = max((ts for ts, _ in pairs), default=0.0)
+    first = days - 1 - int((newest - min((ts for ts, _ in pairs), default=newest)) // 86_400)
     keys = [set() for _ in range(days)]
     for ts, k in pairs:
         back = int((newest - ts) // 86_400)
         if k and back < days:
             keys[days - 1 - back].add(k)
-    return [{"d": i, "v": len(ks)} for i, ks in enumerate(keys)]
+    return [{"d": i, "v": len(ks) if i >= first and pairs else None} for i, ks in enumerate(keys)]
 
 
 def daily_visitors(hosts, days):
