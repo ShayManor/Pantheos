@@ -28,5 +28,5 @@ def _short(n):
 
 def badge(session, site, now):
     dau, mau = _count(session, site, now - DAY), _count(session, site, now - 30 * DAY)
-    return {"schemaVersion": 1, "label": "users", "message": f"{_short(dau)} DAU · {_short(mau)} MAU",
+    return {"schemaVersion": 1, "label": f"{_short(dau)} DAU", "message": f"{_short(mau)} MAU",
             "color": "2f81f7", "cacheSeconds": 600}

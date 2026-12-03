@@ -317,12 +317,12 @@ def test_badge_counts_rolling_dau_and_mau(session):
     ]:
         session.add(WebHit(site=site, ts=now - ago, visitor=v, path=path, query="", status=status))
     session.commit()
-    assert badges.badge(session, "gpufindr", now)["message"] == "1 DAU · 2 MAU"
-    assert badges.badge(session, "ghstats", now)["message"] == "1 DAU · 2 MAU"
+    g, h = badges.badge(session, "gpufindr", now), badges.badge(session, "ghstats", now)
+    assert (g["label"], g["message"]) == (h["label"], h["message"]) == ("1 DAU", "2 MAU")
     assert badges._short(999) == "999" and badges._short(3938) == "3.9k" and badges._short(2000) == "2k"
 
 
 def test_badge_route(client):
     r = client.get("/api/analytics/badge/ghstats").get_json()
-    assert r["schemaVersion"] == 1 and r["label"] == "users" and "MAU" in r["message"]
+    assert r["schemaVersion"] == 1 and r["label"].endswith(" DAU") and r["message"].endswith(" MAU")
     assert client.get("/api/analytics/badge/nope").status_code == 404
