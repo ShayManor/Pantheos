@@ -106,7 +106,7 @@ def test_ghstats_report_shape(client):
     assert labels == ["Embedding users", "Live embeds", "Avg time on site", "Embed loads / day"]
     assert len(r["history"]) == 30 and len(r["hourly"]) == 24 and len(r["weekly"]) == 7
     assert 0 <= r["sessions"]["bounce"] <= 100 and len(r["sessions"]["hist"]) == 6
-    assert r["hourly"][-1]["h"] == "15:00"
+    assert r["hourly"][-1]["h"] == "12:00"
     statuses = {u["status"] for u in r["users"]}
     assert statuses == {"live", "stopped", "none"}
     assert [u["status"] for u in r["users"] if u["id"] == "kentcdodds"] == ["none"]   # enrolled, never fetched by camo
@@ -190,7 +190,7 @@ def test_shape_leaves_weekdays_without_data_empty():
 
 def test_pulls_are_null_before_tracking_and_live_follows_readme_history(client):
     r = client.get("/api/analytics/ghstats?range=30d").get_json()
-    assert r["tracked_from"] == "2026-10-21"
+    assert r["tracked_from"] == "2026-10-20"
     before = [h for h in r["history"] if h["d"] < r["tracked_from"]]
     assert before and all(h["users"] is None and h["loads"] is None for h in before)
     assert all(isinstance(h["live"], int) for h in r["history"])
@@ -259,6 +259,14 @@ def test_readme_history_dates_embeds_and_removals(session):
     assert analytics.ghstats_user(session, "octocat")["readme"]["linked"] == by["octocat"]["first"]
 
 
+def test_days_are_pacific(session):
+    md = session.get(GhstatsReadme, "mdo")                       # demo: stopped
+    md.linked_at, md.removed_at = 1777394237.0, 1782712126.0     # 2026-04-28, 2026-06-29T05:48:46Z
+    session.commit()
+    row = next(u for u in analytics.ghstats_report(session, None)["users"] if u["id"] == "mdo")
+    assert row["stopped_on"] == "2026-06-28"                     # 22:48 the evening before, in Pacific time
+
+
 def test_case_variant_enrollments_merge(session):
     session.add(GhstatsUser(username="OctoCat", oauth=True, enrolled_at="2026-06-01T00:00:00Z"))
     session.commit()
@@ -294,3 +302,27 @@ def test_readme_only_user_detail_and_unknown(session):
     session.commit()
     assert analytics.ghstats_user(session, "readme-only")["enrolled"] is None
     assert analytics.ghstats_user(session, "nobody-at-all") is None
+
+
+# ---------------------------------------------------------------- badges
+
+def test_badge_counts_rolling_dau_and_mau(session):
+    from app import badges
+    now = 2e9
+    for v, ago, site, path, status in [
+        ("a", 3600, "gpufindr", "/", 200), ("b", 5 * 86400, "gpufindr", "/", 200),
+        ("c", 40 * 86400, "gpufindr", "/", 200), ("d", 3600, "gpufindr", "/x", 404),
+        ("e", 3600, "ghstats", "/assets/index.js", 304), ("f", 9 * 86400, "ghstats", "/assets/index.js", 200),
+        ("g", 3600, "ghstats", "/", 200),                # never ran the app
+    ]:
+        session.add(WebHit(site=site, ts=now - ago, visitor=v, path=path, query="", status=status))
+    session.commit()
+    assert badges.badge(session, "gpufindr", now)["message"] == "1 DAU · 2 MAU"
+    assert badges.badge(session, "ghstats", now)["message"] == "1 DAU · 2 MAU"
+    assert badges._short(999) == "999" and badges._short(3938) == "3.9k" and badges._short(2000) == "2k"
+
+
+def test_badge_route(client):
+    r = client.get("/api/analytics/badge/ghstats").get_json()
+    assert r["schemaVersion"] == 1 and r["label"] == "users" and "MAU" in r["message"]
+    assert client.get("/api/analytics/badge/nope").status_code == 404

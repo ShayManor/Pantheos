@@ -60,7 +60,7 @@ _GH_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,38})$")
 
 
 def _tz():
-    return ZoneInfo(os.environ.get("ANALYTICS_TZ", "America/New_York"))
+    return ZoneInfo(os.environ.get("ANALYTICS_TZ", "America/Los_Angeles"))
 
 
 # ---------------------------------------------------------------- ingest

@@ -1,7 +1,9 @@
+import time
+
 from flask import Blueprint, abort, jsonify, request
 
 from . import db
-from .. import analytics
+from .. import analytics, badges
 
 bp = Blueprint("analytics", __name__, url_prefix="/api/analytics")
 
@@ -19,3 +21,10 @@ def user(site, uid):
     if out is None:
         abort(404)
     return jsonify(out)
+
+
+@bp.get("/badge/<site>")
+def badge(site):
+    if site not in badges.RAN_APP:
+        abort(404)
+    return jsonify(badges.badge(db(), site, time.time()))

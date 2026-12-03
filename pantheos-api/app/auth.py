@@ -23,7 +23,7 @@ CERT_MIN_REFRESH = 60  # seconds; an unknown kid may not force a re-fetch more o
 
 # Endpoints reachable without a credential, by Flask endpoint name. This is the
 # seam for a future public view: adding a name here opens that one route.
-PUBLIC_ENDPOINTS = {"health", "auth.config"}
+PUBLIC_ENDPOINTS = {"health", "auth.config", "analytics.badge"}
 
 # Endpoints the shared service token may reach. It is the only credential that
 # lives on disk, and it must be readable by a container that does not run as its

@@ -154,7 +154,7 @@ SAMPLE_SESSIONS = [
 # Analytics station demo traffic (gh-stats + GPUFindr). Deterministic: a hash
 # stands in for randomness and every timestamp hangs off ANALYTICS_NOW, so the
 # E2E gate sees the same page on every run.
-ANALYTICS_NOW = 1794340800.0      # 2026-11-10 15:00 America/New_York
+ANALYTICS_NOW = 1794340800.0      # 2026-11-10 12:00 America/Los_Angeles
 _GHS_USERS = ["octocat", "torvalds", "sindresorhus", "gaearon", "yyx990803", "tj", "kentcdodds",
               "addyosmani", "jdoe", "alice-dev", "mrdoob", "antfu", "rauchg", "shadcn", "leerob",
               "bradtraversy", "wesbos", "getify", "mpj", "fireship-io", "t3dotgg", "jessfraz",

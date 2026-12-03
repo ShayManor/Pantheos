@@ -270,6 +270,8 @@ def test_public_endpoints_open_while_gated(auth_app, certs):
     client = auth_app.test_client()
     assert client.get("/api/health").status_code == 200
     assert client.get("/api/auth/config").status_code == 200
+    assert client.get("/api/analytics/badge/gpufindr").status_code == 200
+    assert client.get("/api/analytics/gpufindr").status_code == 401
 
 
 def test_me_requires_a_token(auth_app, certs):
