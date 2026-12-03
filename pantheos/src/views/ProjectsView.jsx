@@ -8,9 +8,9 @@ import AreaSpark from "../components/AreaSpark.jsx";
 import { autoLabel, openExternal, repoUrl } from "../lib/helpers.js";
 import { api } from "../api.js";
 
-export function UsersChart() {
+export function UsersChart({ pk }) {
   const [data, setData] = useState([]);
-  useEffect(() => { api.usage().then(setData); }, []);
+  useEffect(() => { api.usage(pk).then(setData); }, [pk]);
   return <AreaSpark data={data} color="#0F7A4B" height={150} yWidth={44} gid="gu" />;
 }
 
@@ -87,7 +87,7 @@ export function ProjectDetail({ pk }) {
             <div className="gs-section-h" style={{ margin: 0 }}><Activity size={12} />DAILY ACTIVE · LAST 14 DAYS</div>
             <div style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--ink-2)" }}><b style={{ color: "var(--ink)" }}>{p.users.toLocaleString()}</b> active</div>
           </div>
-          <UsersChart />
+          <UsersChart pk={pk} />
         </div>
       )}
 

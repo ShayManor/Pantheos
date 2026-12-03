@@ -119,7 +119,7 @@ export function MonProjectDetail({ pk }) {
             <div className="gs-section-h" style={{ margin: 0 }}><Activity size={12} />DAILY ACTIVE · LAST 14 DAYS</div>
             <div style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--ink-2)" }}><b style={{ color: "var(--ink)" }}>{p.users.toLocaleString()}</b> active</div>
           </div>
-          <UsersChart />
+          <UsersChart pk={pk} />
         </div>
       )}
 

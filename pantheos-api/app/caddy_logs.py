@@ -150,23 +150,13 @@ def _log_files(path):
     return [path] + sorted(glob.glob(f"{stem}-*{ext}.gz"), reverse=True)
 
 
-def visitors_7d(hosts):
-    """Distinct browser visitors (client IPs) for ``hosts`` over the 7 days
-    before the newest matching entry, read across the rolled logs.
-
-    Crawlers, scripts and vulnerability probes are left out. Reading a week of
-    gzipped logs takes seconds, so the count is cached for an hour.
-    """
-    p = _log_path()
-    if not p:
-        return 0
-    key = (p, frozenset(hosts))
-    hit = _week_cache.get(key)
-    if hit and time.time() - hit[0] < _WEEK_CACHE_SECONDS:
-        return hit[1]
+def _browser_visits(hosts, window):
+    """(ts, client IP) of browser requests to ``hosts`` in the live log and the
+    rolled logs from the last ``window`` seconds. Crawlers, scripts and
+    vulnerability probes are left out."""
     seen = []
-    for path in _log_files(p):
-        if path.endswith(".gz") and os.path.getmtime(path) < time.time() - _WEEK:
+    for path in _log_files(_log_path()):
+        if path.endswith(".gz") and os.path.getmtime(path) < time.time() - window:
             break  # rolled files are newest first; the rest end before the window
         opener = gzip.open if path.endswith(".gz") else open
         with opener(path, "rt", encoding="utf-8", errors="replace") as f:
@@ -184,10 +174,52 @@ def visitors_7d(hosts):
                     seen.append((float(rec["ts"]), _client_ip(req)))
                 except (ValueError, KeyError, TypeError):
                     continue
+    return seen
+
+
+def visitors_7d(hosts):
+    """Distinct browser visitors (client IPs) for ``hosts`` over the 7 days
+    before the newest matching entry, read across the rolled logs.
+
+    Crawlers, scripts and vulnerability probes are left out. Reading a week of
+    gzipped logs takes seconds, so the count is cached for an hour.
+    """
+    p = _log_path()
+    if not p:
+        return 0
+    key = (p, frozenset(hosts))
+    hit = _week_cache.get(key)
+    if hit and time.time() - hit[0] < _WEEK_CACHE_SECONDS:
+        return hit[1]
+    seen = _browser_visits(hosts, _WEEK)
     newest = max((ts for ts, _ in seen), default=0.0)
     count = len({ip for ts, ip in seen if ip and ts >= newest - _WEEK})
     _week_cache[key] = (time.time(), count)
     return count
+
+
+def per_day(pairs, days):
+    """Distinct keys per day for ``(ts, key)`` pairs over the ``days`` days
+    ending at the newest pair, oldest first, in the chart's ``{d, v}`` shape."""
+    newest = max((ts for ts, _ in pairs), default=0.0)
+    keys = [set() for _ in range(days)]
+    for ts, k in pairs:
+        back = int((newest - ts) // 86_400)
+        if k and back < days:
+            keys[days - 1 - back].add(k)
+    return [{"d": i, "v": len(ks)} for i, ks in enumerate(keys)]
+
+
+def daily_visitors(hosts, days):
+    """Distinct browser visitors (client IPs) per day for ``hosts`` over the
+    last ``days`` days of the logs, cached for an hour like ``visitors_7d``."""
+    key = (_log_path(), frozenset(hosts), days)
+    hit = _week_cache.get(key)
+    if hit and time.time() - hit[0] < _WEEK_CACHE_SECONDS:
+        return hit[1]
+    series = per_day(_browser_visits(hosts, days * 86_400), days)
+    _week_cache[key] = (time.time(), series)
+    return series
 
 
 def stats(hosts):

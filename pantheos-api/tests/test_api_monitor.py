@@ -326,10 +326,38 @@ def test_container_metrics_falls_back_when_query_fails(client, monkeypatch):
     assert len(d["series"]) == 20
 
 
-def test_usage_and_errseries_from_victoria(client, monkeypatch):
+def test_errseries_from_victoria(client, monkeypatch):
     _use_vm(monkeypatch, range_vals=[2.0] * 14)
-    assert client.get("/api/monitor/usage").get_json()[0] == {"d": 0, "v": 2}
     assert client.get("/api/monitor/errseries").get_json()[0] == {"d": 0, "v": 2}
+
+
+def test_usage_counts_daily_visitors_from_caddy(client, tmp_path, monkeypatch):
+    from app import caddy_logs
+    caddy_logs._week_cache.clear()
+    p = tmp_path / "access.log"
+    p.write_text("\n".join(json.dumps({
+        "ts": ts, "duration": 0.01, "status": 200,
+        "request": {"method": "GET", "host": "gpufindr.com", "uri": "/search.html",
+                    "headers": {"User-Agent": ["Mozilla/5.0"], "Cf-Connecting-Ip": [ip]}}})
+        for ts, ip in [(1e9 - 86_400, "1.1.1.1"), (1e9 - 10, "1.1.1.1"), (1e9, "2.2.2.2")]) + "\n")
+    monkeypatch.setenv("CADDY_ACCESS_LOG", str(p))
+    d = client.get("/api/monitor/usage?project=gpufindr").get_json()
+    assert len(d) == 14 and d[-1] == {"d": 13, "v": 2} and d[-2] == {"d": 12, "v": 1}
+
+
+def test_usage_counts_daily_ghstats_embedders(client, session):
+    from app.models import GhstatsLoad
+    session.query(GhstatsLoad).delete()
+    session.add_all([GhstatsLoad(ts=1e9, username="alice", widget="stats"),
+                     GhstatsLoad(ts=1e9 - 5, username="alice", widget="langs"),
+                     GhstatsLoad(ts=1e9 - 60, username="bob", widget="stats"),
+                     GhstatsLoad(ts=1e9 - 20 * 86_400, username="carol", widget="stats")])  # outside 14 days
+    session.commit()
+    d = client.get("/api/monitor/usage?project=ghstats").get_json()
+    assert len(d) == 14 and d[-1]["v"] == 2 and sum(p["v"] for p in d) == 2
+    session.query(GhstatsLoad).delete()                    # no loads yet: the mock series
+    session.commit()
+    assert len(client.get("/api/monitor/usage?project=ghstats").get_json()) == 14
 
 
 def test_usage_and_errseries_fall_back(client, monkeypatch):

@@ -144,6 +144,21 @@ def test_visitors_7d_reads_rolled_logs_and_skips_bots(tmp_path, monkeypatch):
     assert caddy_logs.visitors_7d(caddy_logs.GPUFINDR_HOSTS) == 2
 
 
+def test_daily_visitors_buckets_by_day_and_caches(tmp_path, monkeypatch):
+    p = tmp_path / "access.log"
+    p.write_text("\n".join([
+        _ua_line("gpufindr.com", "/", T, "1.0.0.1"),
+        _ua_line("gpufindr.com", "/", T - 5, "1.0.0.2"),
+        _ua_line("gpufindr.com", "/", T - 86_400 - 1, "1.0.0.1"),       # the day before
+        _ua_line("gpufindr.com", "/", T - 3 * 86_400, "1.0.0.3"),       # outside a 3-day window
+    ]) + "\n")
+    monkeypatch.setenv("CADDY_ACCESS_LOG", str(p))
+    assert caddy_logs.daily_visitors(caddy_logs.GPUFINDR_HOSTS, 3) == [
+        {"d": 0, "v": 0}, {"d": 1, "v": 1}, {"d": 2, "v": 2}]
+    p.write_text("")                                                # cached for an hour
+    assert caddy_logs.daily_visitors(caddy_logs.GPUFINDR_HOSTS, 3)[2] == {"d": 2, "v": 2}
+
+
 def test_visitors_7d_zero_when_unset(monkeypatch):
     monkeypatch.delenv("CADDY_ACCESS_LOG", raising=False)
     assert caddy_logs.visitors_7d(RV) == 0

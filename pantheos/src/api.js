@@ -83,7 +83,7 @@ export const api = {
     req("GET", `/api/containers/${id}/logs${qs({ before, mode, limit })}`),
   containerLogRange: (id, from, to) =>
     req("GET", `/api/containers/${id}/logs/range${qs({ from, to })}`),
-  usage: () => req("GET", "/api/monitor/usage"),
+  usage: (project) => req("GET", `/api/monitor/usage${qs({ project })}`),
   errseries: () => req("GET", "/api/monitor/errseries"),
   analytics: (site, range) => req("GET", `/api/analytics/${site}${qs({ range })}`),
   analyticsUser: (site, id) => req("GET", `/api/analytics/${site}/users/${encodeURIComponent(id)}`),

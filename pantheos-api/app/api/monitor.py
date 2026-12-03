@@ -6,7 +6,7 @@ from sqlalchemy import func
 
 from . import db, get_or_404
 from .. import caddy_logs, docker_logs, logview, metrics, scoring, victoria
-from ..models import Area, Container, Host, LogLine, Project, Ticket
+from ..models import Area, Container, GhstatsLoad, Host, LogLine, Project, Ticket
 from ..monitor_inventory import INVENTORY, PROJECT_HOSTS, entry
 
 bp = Blueprint("monitor", __name__, url_prefix="/api")
@@ -126,11 +126,17 @@ def container_log_range(cid):
 
 @bp.get("/monitor/usage")
 def usage():
-    if victoria.available():
-        vals = victoria.query_range(
-            "sum(rate(caddy_http_requests_total[1h]))", minutes=_DAYS * 24 * 60, points=_DAYS)
-        if vals is not None:
-            return jsonify([{"d": i, "v": round(v)} for i, v in enumerate(vals)])
+    """One project's daily users: browser visitors from the Caddy logs, or for
+    gh-stats the README embedders GitHub's image proxy fetched for."""
+    pk = request.args.get("project")
+    if pk in PROJECT_HOSTS and caddy_logs.available():
+        return jsonify(caddy_logs.daily_visitors(PROJECT_HOSTS[pk], _DAYS))
+    if pk == "ghstats":
+        newest = db().query(func.max(GhstatsLoad.ts)).scalar()
+        if newest is not None:
+            rows = (db().query(GhstatsLoad.ts, GhstatsLoad.username)
+                    .filter(GhstatsLoad.ts > newest - _DAYS * 86_400).all())
+            return jsonify(caddy_logs.per_day(rows, _DAYS))
     return jsonify(metrics.usage_series())
 
 
